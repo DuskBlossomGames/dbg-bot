@@ -27,6 +27,9 @@ import { ViteMCP } from "@vitemcp/server";
 import * as v from "valibot";
 import {createHash, timingSafeEqual} from "node:crypto";
 
+// A failed scheduled job (e.g. Linear auth not set up yet) should be logged, not take the bot down.
+process.on('unhandledRejection', error => console.error(error));
+
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
 const rest = new REST().setToken(process.env.DISCORD_TOKEN!);
 

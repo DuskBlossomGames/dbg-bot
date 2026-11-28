@@ -56,11 +56,13 @@ async function refreshTokens() {
         }),
     });
 
-    if (!response.ok) {
-        await botLog(`<@501212640392118272> failed to refresh Linear token: ${response.statusText}`);
-    }
-
     const data = await response.json();
+
+    if (!response.ok) {
+        const reason = `${response.status} ${data?.error ?? response.statusText}`;
+        await botLog(`<@501212640392118272> failed to refresh Linear token: ${reason}`).catch(console.error);
+        throw new Error(`Failed to refresh Linear token: ${reason}`);
+    }
 
     await writeTokens({
         refreshToken: data.refresh_token,
@@ -77,8 +79,8 @@ export function discordReady(d: Client<true>) { discord = d; }
 
 async function botLog(message: string) {
     const channel = discord!.channels.cache.find(channel =>
-        channel.type === ChannelType.GuildText && channel.name === "bot-log")!;
-    if (channel.isSendable()) await channel.send(message);
+        channel.type === ChannelType.GuildText && channel.name === "bot-log");
+    if (channel?.isSendable()) await channel.send(message);
 }
 
 // On a rate limit, log out of Discord and wait out Linear's window before exiting, so the container restarts once
