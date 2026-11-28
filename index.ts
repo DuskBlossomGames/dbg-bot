@@ -306,7 +306,18 @@ server.addTool({
         user: v.string(),
         timestamp: v.string(),
         content: v.string(),
-        attachments: v.array(v.string()),
+        attachments: v.array(v.object({
+            url: v.string(),
+            name: v.string(),
+            contentType: v.optional(v.string()),
+        })),
+        embeds: v.array(v.object({
+            title: v.optional(v.string()),
+            description: v.optional(v.string()),
+            url: v.optional(v.string()),
+            image: v.optional(v.string()),
+            fields: v.optional(v.array(v.string())),
+        })),
     })),
     execute: async ({issue}) => {
         const active = await getActiveIssues();
@@ -331,12 +342,27 @@ server.addTool({
             before = batch.last()!.id;
         }
 
-        return logs.reverse().map(m => ({
-            user: m.member?.displayName ?? m.author.displayName,
-            timestamp: m.createdAt.toISOString(),
-            content: m.content,
-            attachments: [...m.attachments.values()].map(a => a.url),
-        }));
+        return logs.reverse().filter(m => m.id !== active[issueId].lastStatus).map(m => {
+            // A forward carries its content in snapshots rather than on the message itself.
+            const parts = [m, ...m.messageSnapshots.values()];
+            return {
+                user: m.member?.displayName ?? m.author.displayName,
+                timestamp: m.createdAt.toISOString(),
+                content: parts.map((p, i) => i && p.content ? `[Forwarded] ${p.content}` : p.content).filter(Boolean).join("\n"),
+                attachments: parts.flatMap(p => [...p.attachments.values()].map(a => ({
+                    url: a.url,
+                    name: a.name,
+                    contentType: a.contentType ?? undefined,
+                }))),
+                embeds: parts.flatMap(p => p.embeds.map(e => ({
+                    title: e.title ?? undefined,
+                    description: e.description ?? undefined,
+                    url: e.url ?? undefined,
+                    image: e.image?.url ?? e.thumbnail?.url,
+                    fields: e.fields.length ? e.fields.map(f => `${f.name}: ${f.value}`) : undefined,
+                }))),
+            };
+        });
     },
 });
 
