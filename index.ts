@@ -340,6 +340,7 @@ server.addTool({
 server.start({
     transportType: "httpStream",
     httpStream: {
+        host: "0.0.0.0",
         port: 8080,
         endpoint: "/"
     },
