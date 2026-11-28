@@ -7,10 +7,9 @@ import {
 } from "discord.js";
 import {Linear, LinearStates} from "../clients";
 import {
-    branchName, getDiscordUser, getIssue,
-    getLastStatusMessage, getStatusMessage, getUsers, moveIssueChannelToStage, ProjectRoles, removeIssue
+    branchName, getDiscordUser, getIssue, getIssueData,
+    getStatusMessage, getUsers, moveIssueChannelToStage, ProjectRoles, removeIssue
 } from "../util";
-import {Issue} from "@linear/sdk";
 
 type StatusInteraction = ChatInputCommandInteraction | ButtonInteraction;
 
@@ -94,7 +93,7 @@ async function sendTransition(
             .setFooter({text: `Initiated by ${(interaction.member as GuildMember).displayName}`, iconURL: interaction.user.avatarURL() ?? undefined})
             .setColor(Colors.Green)]});
 
-    await channel.messages.edit((await getLastStatusMessage(issueId))!, await getStatusMessage(issueId));
+    await channel.messages.edit((await getIssueData(issueId)).lastStatus!, await getStatusMessage(issueId));
 }
 
 function mention(ids: (string | undefined)[]) {

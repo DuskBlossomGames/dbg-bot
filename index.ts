@@ -22,9 +22,12 @@ import {
     moveIssueChannelToStage,
     updateStatusMessage
 } from "./util";
-import {discordReady, Linear, LinearStates} from "./clients";
+import {discordReady} from "./clients";
+import { ViteMCP } from "@vitemcp/server";
+import * as v from "valibot";
+import {createHash, timingSafeEqual} from "node:crypto";
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
 const rest = new REST().setToken(process.env.DISCORD_TOKEN!);
 
 // REGISTER COMMANDS
@@ -273,3 +276,71 @@ client.once(Events.ClientReady, async (readyClient) => {
 });
 
 client.login(process.env.DISCORD_TOKEN);
+
+const mcpToken = process.env.MCP_TOKEN;
+if (!mcpToken) throw new Error("MCP_TOKEN must be set to secure the MCP server.");
+const mcpTokenHash = createHash("sha256").update(mcpToken).digest();
+
+const server = new ViteMCP({
+    name: "DBG Discord Bot",
+    version: "1.0.0",
+    authenticate: async (request) => {
+        const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+        if (!token || !timingSafeEqual(createHash("sha256").update(token).digest(), mcpTokenHash)) return null;
+        return {};
+    },
+});
+
+const identifiers = new Map<string, string>();
+
+server.addTool({
+    name: "review_issue_comments",
+    description: "Provide a Linear issue number and access all chat logs for the associated channel, if active.",
+    parameters: v.object({
+        issue: v.number(),
+    }),
+    outputSchema: v.array(v.object({
+        user: v.string(),
+        timestamp: v.string(),
+        content: v.string(),
+        attachments: v.array(v.string()),
+    })),
+    execute: async ({issue}) => {
+        const active = await getActiveIssues();
+        const missing = Object.keys(active).filter(key => !identifiers.has(key));
+        if (missing.length) {
+            const snapshots = await fetchIssues(missing);
+            for (const key of missing) identifiers.set(key, snapshots.get(key)?.identifier ?? key);
+        }
+        const issueId = Object.keys(active).find(key =>
+            identifiers.get(key)!.toUpperCase().endsWith(`-${issue}`));
+        if (!issueId) throw new Error(`No active channel found for issue ${issue}.`);
+
+        const channel = await client.channels.fetch(active[issueId].channel);
+        if (!channel?.isTextBased()) throw new Error(`Channel for issue ${issue} is unavailable.`);
+
+        const logs = [];
+        let before: string | undefined;
+        while (true) {
+            const batch = await channel.messages.fetch({limit: 100, before});
+            if (!batch.size) break;
+            logs.push(...batch.values());
+            before = batch.last()!.id;
+        }
+
+        return logs.reverse().map(m => ({
+            user: m.member?.displayName ?? m.author.displayName,
+            timestamp: m.createdAt.toISOString(),
+            content: m.content,
+            attachments: [...m.attachments.values()].map(a => a.url),
+        }));
+    },
+});
+
+server.start({
+    transportType: "httpStream",
+    httpStream: {
+        port: 8080,
+        endpoint: "/"
+    },
+});

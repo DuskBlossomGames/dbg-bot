@@ -10,9 +10,11 @@
   "type": "commonjs",
   "dependencies": {
     "@linear/sdk": "^87.0.0",
+    "@vitemcp/server": "^1.10.2",
     "discord.js": "^14.26.4",
     "node-schedule": "^2.1.1",
-    "octokit": "^5.0.5"
+    "octokit": "^5.0.5",
+    "valibot": "^1.5.0"
   },
   "devDependencies": {
     "@types/node-schedule": "^2.1.8"

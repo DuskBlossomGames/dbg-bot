@@ -45,29 +45,29 @@ export async function getUsers(role: ProjectRoles) {
 }
 
 export async function registerChannel(issueId: string, channel: Snowflake) {
-    const map = JSON.parse(await readFile(ISSUE_MAP_FILE, 'utf-8')) as IssueMap;
+    const map = await getActiveIssues();
     map[issueId] = {channel};
     await writeFile(ISSUE_MAP_FILE, JSON.stringify(map));
 }
 
 export async function updateStatusMessage(issueId: string, msg: Snowflake) {
-    const map = JSON.parse(await readFile(ISSUE_MAP_FILE, 'utf-8')) as IssueMap;
+    const map = await getActiveIssues();
     map[issueId].lastStatus = msg;
     await writeFile(ISSUE_MAP_FILE, JSON.stringify(map));
 }
 
 export async function getIssue(channel: Snowflake) {
-    const map = JSON.parse(await readFile(ISSUE_MAP_FILE, 'utf-8')) as IssueMap;
+    const map = await getActiveIssues();
     return Object.keys(map).find(key=>map[key].channel === channel);
 }
 
-export async function getLastStatusMessage(issueId: string) {
-    const map = JSON.parse(await readFile(ISSUE_MAP_FILE, 'utf-8')) as IssueMap;
-    return map[issueId].lastStatus;
+export async function getIssueData(issueId: string) {
+    const map = await getActiveIssues();
+    return map[issueId];
 }
 
 export async function removeIssue(issueId: string) {
-    const map = JSON.parse(await readFile(ISSUE_MAP_FILE, 'utf-8')) as IssueMap;
+    const map = await getActiveIssues();
     delete map[issueId];
     await writeFile(ISSUE_MAP_FILE, JSON.stringify(map));
 }
